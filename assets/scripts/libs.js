@@ -478,7 +478,6 @@ function parseFrontMatter(str) {
   }
 
   const rawFrontMatter = match[1];
-  const content = match[2];
 
   // Convert raw YAML string into a basic JS Object
   const data = {};

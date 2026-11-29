@@ -1,6 +1,7 @@
 async function fetchCurrentEvents() {
     const now = new Date();
     const maxDate = new Date();
+    let events = [];
     maxDate.setMonth(maxDate.getMonth() + 2); // Add 2 months
 
     const url =
@@ -12,7 +13,19 @@ async function fetchCurrentEvents() {
         `&orderBy=startTime`;
 
     const response = await fetch(url);
-    const events = await response.json();
+
+    if(response.ok) {
+        events = await response.json();
+    }
 
     return events.items;
+}
+
+async function fetchEventById(eventId) {
+    const url =
+        `https://www.googleapis.com/calendar/v3/calendars/${encodeURIComponent(SITE_CONFIG.CalendarId)}/events/` +
+        `${encodeURIComponent(eventId)}` +
+        `?key=${encodeURIComponent(SITE_CONFIG.GCloudApiKey)}`;
+
+    return await fetch(url);
 }

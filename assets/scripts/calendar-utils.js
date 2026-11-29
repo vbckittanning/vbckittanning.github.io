@@ -8,11 +8,12 @@ const pad = (n) => String(n).padStart(2, '0');
 /**
  * Format date and time for calendar services
  * @param {string} date - Start date in YYYY-MM-DD format
- * @param {string} [time] - Time string (e.g., "7:00 PM", "10:45 AM-12:00 PM"). Omit for all-day events.
+ * @param {string} [time] - Time string (e.g., "7:00 PM"). Omit for all-day events.
  * @param {string} [endDate] - End date in YYYY-MM-DD format (optional, for multi-day events)
+ * @param {string} [timeEnd] - Time string (e.g., "7:00 PM"). Omit for all-day events.
  * @returns {Object} Object with start and end datetime strings in EST, and allDay flag
  */
-function parseEventDateTime(date, time, endDate) {
+function parseEventDateTime(date, time, endDate, timeEnd) {
     // Parse the start date
     const [year, month, day] = date.split('-').map(Number);
     const dateStr = `${year}-${pad(month)}-${pad(day)}`;
@@ -30,32 +31,29 @@ function parseEventDateTime(date, time, endDate) {
         endDateObj.setDate(endDateObj.getDate() + 1);
         return { start: startDateObj, end: endDateObj, allDay: true };
     }
-    
+
     // Helper to parse a single time string
     const parseTime = (timeStr) => {
         const match = timeStr.match(/(\d{1,2}):(\d{2})\s*(AM|PM)/i);
         if (!match) return null;
-        
+
         let hours = parseInt(match[1]);
         const minutes = parseInt(match[2]);
         const meridiem = match[3].toUpperCase();
-        
+
         // Convert to 24-hour format
         if (meridiem === 'PM' && hours !== 12) hours += 12;
         if (meridiem === 'AM' && hours === 12) hours = 0;
-        
+
         return { hours, minutes };
     };
     
-    // Check if time range is provided (e.g., "10:45 AM-12:00 PM")
-    const rangeMatch = time.match(/(.+?)\s*-\s*(.+)/);
-    
     let startTime, endTime;
     
-    if (rangeMatch) {
+    if (timeEnd) {
         // Time range provided
-        startTime = parseTime(rangeMatch[1]);
-        endTime = parseTime(rangeMatch[2]);
+        startTime = parseTime(time);
+        endTime = parseTime(timeEnd);
     } else {
         // Single time provided
         startTime = parseTime(time);
@@ -116,7 +114,8 @@ function formatICSDateOnly(date) {
  * @returns {string} Google Calendar URL
  */
 function generateGoogleCalendarUrl(event) {
-    const { start, end, allDay } = parseEventDateTime(event.date, event.time, event.endDate);
+    const { start, end, allDay } =
+        parseEventDateTime(event.date.date, event.date.time, event.endDate.date, event.endDate.time);
     
     const params = new URLSearchParams({
         action: 'TEMPLATE',
@@ -141,7 +140,8 @@ function generateGoogleCalendarUrl(event) {
  * @returns {string} Outlook Calendar URL
  */
 function generateOutlookCalendarUrl(event) {
-    const { start, end, allDay } = parseEventDateTime(event.date, event.time, event.endDate);
+    const { start, end, allDay } =
+        parseEventDateTime(event.date.date, event.date.time, event.endDate.date, event.endDate.time);
     
     const formatOutlookDate = (date) => {
         const year = date.getFullYear();
@@ -180,7 +180,8 @@ function generateOutlookCalendarUrl(event) {
  * @returns {string} ICS file content
  */
 function generateICSFile(event) {
-    const { start, end, allDay } = parseEventDateTime(event.date, event.time, event.endDate);
+    const { start, end, allDay } =
+        parseEventDateTime(event.date.date, event.date.time, event.endDate.date, event.endDate.time);
     
     // Escape special characters in ICS format
     const escape = (str) => {
@@ -337,4 +338,29 @@ function attachCalendarListeners() {
             downloadICSFile(eventData);
         });
     });
+}
+
+/***
+ Get Site Appropriate Date/Time Object
+ @param {Object} dateObject - Date/Time structure from Google Calendar API
+ @returns {Object} Return a new Date/Time Object to match what the site needs.
+*/
+function getDateAndTime(dateObject) {
+    let tempDate = undefined;
+    let tempDateString = undefined;
+    let eventDateTime = undefined;
+
+    if ('dateTime' in dateObject) {
+        tempDate = new Date(dateObject.dateTime);
+        eventDateTime = formatDateTime(tempDate, dateObject.timeZone);
+    }
+    else {
+        tempDate = new Date(dateObject.date);
+        tempDateString = tempDate.toISOString().split('T')[0];
+    }
+
+    return {
+        "date": eventDateTime ? eventDateTime.date : tempDateString,
+        "time": eventDateTime ? eventDateTime.time : null,
+    }
 }

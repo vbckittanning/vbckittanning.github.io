@@ -110,27 +110,6 @@ async function loadPageEvents() {
 
 async function loadEventsFromGoogle() {
     const events = await fetchCurrentEvents();
-    const categories = Object.keys(categoryNames);
-
-    function getDateAndTime(dateObject) {
-        let tempDate = undefined;
-        let tempDateString = undefined;
-        let eventDateTime = undefined;
-
-        if ('dateTime' in dateObject) {
-            tempDate = new Date(dateObject.dateTime);
-            eventDateTime = formatDateTime(tempDate, dateObject.timeZone);
-        }
-        else {
-            tempDate = new Date(dateObject.date);
-            tempDateString = tempDate.toISOString().split('T')[0];
-        }
-
-        return {
-            "date": eventDateTime ? eventDateTime.date : tempDateString,
-            "time": eventDateTime ? eventDateTime.time : null,
-        }
-    }
 
     return events.map((event) => {
         const summarySplit = event.summary.split(':')?.map(e => e.trim());
@@ -374,7 +353,7 @@ async function initializeEventsPage() {
         renderEvents();
     } catch (error) {
         console.error('Failed to initialize events page:', error);
-        showError('eventsGrid', 'An unexpected error occurred while loading events.');
+        showError('eventsGrid', 'Unable to load events.', "Please try again later.");
     }
 }
 
