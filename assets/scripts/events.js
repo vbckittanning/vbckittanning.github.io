@@ -54,10 +54,6 @@ async function loadEventsFromGoogle() {
     nextPageToken = next;
 
     return events.map((event) => {
-        const summarySplit = event.summary.split(':')?.map(e => e.trim());
-        const parsedCategory = summarySplit[0].toLowerCase();
-        const eventCategory = Object.hasOwn(categoryNames, parsedCategory) ? parsedCategory : 'unspecified';
-        const eventTitle = summarySplit[1] ?? event.summary;
         const startDateTime = getDateAndTime(event.start);
         const endDateTime = getDateAndTime(event.end);
         const eventFrontMatter = parseFrontMatter(event.description);
@@ -91,11 +87,11 @@ async function loadEventsFromGoogle() {
 
         return {
             id: event.id,
-            title: eventTitle,
+            title: event.summary,
             description: cleanDescription,
             descriptionPreview,
             location: event.location,
-            category: eventCategory,
+            category: 'category' in eventFrontMatter ? eventFrontMatter.category : 'unspecified',
             date: startDateTime,
             endDate: endDateTime,
             ...(timeString && {time: timeString}),

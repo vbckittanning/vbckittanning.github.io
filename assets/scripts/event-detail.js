@@ -20,7 +20,6 @@ async function loadEventDetail() {
 
     const event = await response.json();
 
-    const summarySplit = event.summary.split(':')?.map(e => e.trim());
     const startDateTime = getDateAndTime(event.start);
     const endDateTime = getDateAndTime(event.end);
     const eventFrontMatter = parseFrontMatter(event.description);
@@ -30,8 +29,8 @@ async function loadEventDetail() {
         return content.replace(/<[^>]*>?/gm, '');
     }();
     const eventDetails = {
-        title: summarySplit[1],
-        category: summarySplit[0],
+        title: event.summary,
+        category: eventFrontMatter.category ?? 'unspecified',
         description: content,
         location: event.location,
         date: startDateTime,
