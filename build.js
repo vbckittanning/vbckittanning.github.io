@@ -44,6 +44,7 @@ const BUNDLES = {
       files: [
         path.join(SCRIPTS_DIR, 'calendar-utils.js'),
         path.join(SCRIPTS_DIR, 'event-detail.js'),
+        path.join(SCRIPTS_DIR, 'calendar-api.js'),
       ],
       pages: ['event-details.html'],
     },
