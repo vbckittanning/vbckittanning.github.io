@@ -106,7 +106,7 @@ async function bundleJavaScript() {
       },
       minify: true,
       write: false,
-      target: 'es2015',
+      target: 'es2020',
     });
 
     const minified = result.outputFiles[0].text;
