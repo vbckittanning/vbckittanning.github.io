@@ -24,7 +24,11 @@ async function loadEventDetail() {
     const startDateTime = getDateAndTime(event.start);
     const endDateTime = getDateAndTime(event.end);
     const eventFrontMatter = parseFrontMatter(event.description);
-    const content = event.description.split('---')[2];
+    const content = function() {
+        const splitArray = event.description.split('---');
+        const content = splitArray[splitArray.length - 1];
+        return content.replace(/<[^>]*>?/gm, '');
+    }();
     const eventDetails = {
         title: summarySplit[1],
         category: summarySplit[0],
@@ -158,6 +162,11 @@ function populateEventDetails(event) {
     // Render calendar options
     renderCalendarOptions(event);
 }
+
+// ----------------------------------------------------------------------------
+// Photo section associated with an event. Not currently in use would require
+// changes post google calendar driven events.
+// ----------------------------------------------------------------------------
 
 // Photo pagination state
 let allPhotos = [];

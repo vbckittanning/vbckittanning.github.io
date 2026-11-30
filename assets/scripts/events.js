@@ -17,8 +17,6 @@
 // Events Page Configuration
 const EVENTS_CONFIG = {
     eventsPerPage: 5,
-    dataPath: 'data/events/',
-    manifestPath: 'data/events/manifest.json'
 };
 
 // State management
@@ -56,60 +54,8 @@ function updatePageTitle() {
     }
 }
 
-// Extract date from event filename (format: event-YYYY-MM-DD-slug.json)
-function extractEventDate(filename) {
-    return extractDateFromFilename(filename, /event-(\d{4}-\d{2}-\d{2})/);
-}
-
-// Check if event date has passed based on filename
-function isEventFilePast(filename) {
-    const dateStr = extractEventDate(filename);
-    if (!dateStr) {
-        console.warn(`Could not extract date from filename: ${filename}`);
-        return false;
-    }
-    return isDatePast(dateStr);
-}
-
-// Filter function for individual event file (used by libs.js)
-function filterEventFile(filename) {
-    const isPast = isEventFilePast(filename);
-    return showPastEvents ? isPast : !isPast;
-}
-
-// Sort function for event files (used by libs.js)
-function sortEventFiles(a, b) {
-    const dateA = new Date(extractEventDate(a));
-    const dateB = new Date(extractEventDate(b));
-    return showPastEvents ? dateB - dateA : dateA - dateB;
-}
-
-// Pagination now uses libs.js paginateArray
-
-/**
- * Load only the events for the current page
- * @returns {Promise<Array<Event>>} Array of event objects for the current page
- */
-async function loadPageEvents() {
-    // Use the generic loadPaginatedJsonData from libs.js
-    const result = await loadPaginatedJsonData({
-        manifestPath: EVENTS_CONFIG.manifestPath,
-        dataPath: EVENTS_CONFIG.dataPath,
-        manifestKey: 'events',
-        filterFn: filterEventFile,
-        sortFn: sortEventFiles,
-        page: currentPage,
-        itemsPerPage: EVENTS_CONFIG.eventsPerPage
-    });
-    
-    // Store total count for pagination
-    totalFilteredFiles = result.total;
-    
-    return result.items;
-}
-
 async function loadEventsFromGoogle() {
-    const events = await fetchCurrentEvents();
+    const events = await fetchEvents(showPastEvents);
 
     return events.map((event) => {
         const summarySplit = event.summary.split(':')?.map(e => e.trim());
@@ -119,7 +65,24 @@ async function loadEventsFromGoogle() {
         const startDateTime = getDateAndTime(event.start);
         const endDateTime = getDateAndTime(event.end);
         const eventFrontMatter = parseFrontMatter(event.description);
-        const cleanDescription = event.description.replace(/^---[\s\S]*?---\r?\n?/, '');
+
+        const cleanDescription = event.description
+            // Convert HTML line breaks to newlines
+            .replace(/<br\s*\/?>/gi, '\n')
+            // Remove remaining HTML tags
+            .replace(/<[^>]*>/g, '')
+            // Decode common HTML entities
+            .replace(/&nbsp;/gi, ' ')
+            .replace(/&amp;/gi, '&')
+            // Remove front matter
+            .replace(/^\s*---[\s\S]*?---\s*/, '')
+            // Clean up whitespace
+            .trim();
+
+        const descriptionPreview = cleanDescription.length > 100
+            ? cleanDescription.substring(0, 100).replace(/\s+\S*$/, '').trim() + '...'
+            : cleanDescription;
+
         let timeString = null;
 
         if(startDateTime.time && endDateTime.time) {
@@ -134,7 +97,7 @@ async function loadEventsFromGoogle() {
         return {
             id: event.id,
             title: eventTitle,
-            description: cleanDescription,
+            description: descriptionPreview,
             location: event.location,
             category: eventCategory,
             date: startDateTime.date,
@@ -146,7 +109,6 @@ async function loadEventsFromGoogle() {
         }
     })
 }
-
 
 /**
  * Create HTML for an event card
@@ -324,17 +286,7 @@ function renderEvents() {
     
     // Attach calendar icon event listeners
     attachCalendarListeners();
-    
-    // Update results info
-    const resultsInfo = document.getElementById('resultsInfo');
-    if (resultsInfo) {
-        const startIndex = (currentPage - 1) * EVENTS_CONFIG.eventsPerPage + 1;
-        const endIndex = Math.min(currentPage * EVENTS_CONFIG.eventsPerPage, totalFilteredFiles);
-        resultsInfo.textContent = `Showing ${startIndex}-${endIndex} of ${totalFilteredFiles} events`;
-    }
 }
-
-// Note: showLoading and showError are now in libs.js as shared utilities
 
 // Initialize the events page
 async function initializeEventsPage() {
@@ -347,8 +299,6 @@ async function initializeEventsPage() {
     showLoading('eventsGrid', 'Loading events...');
     
     try {
-        // loadPageEvents only loads the events for the current page
-        //currentPageEvents = await loadPageEvents();
         currentPageEvents = await loadEventsFromGoogle();
         renderEvents();
     } catch (error) {
