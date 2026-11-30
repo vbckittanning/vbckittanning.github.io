@@ -167,12 +167,13 @@ function createEventCard(event) {
                     ${event.contactPhone ? `<a href="tel:${event.contactPhone.replace(/\D/g, '')}">${event.contactPhone}</a>` : ''}
                 </div>
                 ` : ''}
-                <div class="event-calendar-section">
+                <!-- TODO: Re-enable once fixed. -->
+                <!--<div class="event-calendar-section">
                     <span class="calendar-label">Add to Calendar:</span>
                     <div class="calendar-icons">
                         ${generateCalendarIconsHtml(event)}
                     </div>
-                </div>
+                </div>-->
             </div>
         </div>
     `;
@@ -240,7 +241,8 @@ function renderEvents() {
     renderPagination();
     
     // Attach calendar icon event listeners
-    attachCalendarListeners();
+    // TODO: Fix/Re-enable
+    // attachCalendarListeners();
 }
 
 // Initialize the events page
