@@ -3,6 +3,16 @@
  * Provides reusable functions for loading and managing JSON-based content
  */
 
+const categoryNames = {
+    'service': 'Worship Service',
+    'study': 'Bible Study',
+    'fellowship': 'Fellowship',
+    'outreach': 'Outreach',
+    'youth': 'Youth',
+    'special': 'Special Event',
+    'meeting': 'Meeting'
+};
+
 // ============================================================================
 // QUERY STRING UTILITIES
 // ============================================================================
@@ -22,19 +32,6 @@ function getQueryParam(param) {
 // ============================================================================
 
 /**
- * Load a manifest file that contains a list of JSON filenames
- * @param {string} manifestPath - Path to the manifest JSON file
- * @param {string} arrayKey - The key in the manifest that contains the array of filenames (default: 'files')
- * @returns {Promise<Array<string>>} Array of filenames from the manifest
- */
-async function loadManifest(manifestPath, arrayKey = 'files') {
-    const response = await fetch(manifestPath);
-    const manifest = await response.json();
-
-    return manifest[arrayKey];
-}
-
-/**
  * Load a single JSON file
  * @param {string} filePath - Path to the JSON file
  * @returns {Promise<Object|null>} The parsed JSON object or null on error
@@ -51,124 +48,6 @@ async function loadJsonFile(filePath) {
         console.error(`Error loading ${filePath}:`, error);
         return null;
     }
-}
-
-/**
- * Load multiple JSON files in parallel
- * @param {Array<string>} filenames - Array of filenames to load
- * @param {string} basePath - Base directory path for the files
- * @returns {Promise<Array<Object>>} Array of loaded JSON objects (nulls filtered out)
- */
-async function loadJsonFiles(filenames, basePath) {
-    const promises = filenames.map(filename => 
-        loadJsonFile(`${basePath}${filename}`)
-    );
-    const results = await Promise.all(promises);
-    return results.filter(item => item !== null);
-}
-
-/**
- * Load JSON files from a manifest with optional filtering and sorting
- * @param {Object} config - Configuration object
- * @param {string} config.manifestPath - Path to manifest file
- * @param {string} config.dataPath - Base path for data files
- * @param {string} config.manifestKey - Key in manifest containing filenames (default: 'files')
- * @param {Function} config.filterFn - Optional filter function for filenames
- * @param {Function} config.sortFn - Optional sort function for filenames
- * @param {number} config.page - Page number for pagination (1-indexed)
- * @param {number} config.itemsPerPage - Number of items per page
- * @returns {Promise<Object>} Object with {items: Array, total: number, totalPages: number}
- */
-async function loadPaginatedJsonData(config) {
-    const {
-        manifestPath,
-        dataPath,
-        manifestKey = 'files',
-        filterFn = null,
-        sortFn = null,
-        page = 1,
-        itemsPerPage = 10
-    } = config;
-
-    let filenames;
-
-    // Load manifest
-    try {
-        filenames = await loadManifest(manifestPath, manifestKey);
-    }
-    catch(error) {
-        console.error('Error loading manifest:', error);
-        filenames = [];
-    }
-
-    if (filenames.length === 0) {
-        return { items: [], total: 0, totalPages: 0 };
-    }
-
-    // Apply filter if provided
-    if (filterFn && typeof filterFn === 'function') {
-        filenames = filenames.filter(filterFn);
-    }
-
-    // Apply sort if provided
-    if (sortFn && typeof sortFn === 'function') {
-        filenames = filenames.sort(sortFn);
-    }
-
-    // Calculate pagination
-    const total = filenames.length;
-    const totalPages = Math.ceil(total / itemsPerPage);
-    const startIndex = (page - 1) * itemsPerPage;
-    const endIndex = startIndex + itemsPerPage;
-    const pageFilenames = filenames.slice(startIndex, endIndex);
-
-    // Load only the files for this page
-    const items = await loadJsonFiles(pageFilenames, dataPath);
-
-    return {
-        items,
-        total,
-        totalPages,
-        currentPage: page,
-        startIndex: startIndex + 1,
-        endIndex: Math.min(endIndex, total)
-    };
-}
-
-// ============================================================================
-// FILENAME PARSING UTILITIES
-// ============================================================================
-
-/**
- * Extract a date from a filename using a regex pattern
- * @param {string} filename - The filename to parse
- * @param {RegExp} pattern - Regex pattern with a capture group for the date (default: YYYY-MM-DD)
- * @returns {string|null} The extracted date string or null
- */
-function extractDateFromFilename(filename, pattern = /(\d{4}-\d{2}-\d{2})/) {
-    const match = filename.match(pattern);
-    return match ? match[1] : null;
-}
-
-/**
- * Check if a date string represents a past date
- * @param {string} dateString - Date string in YYYY-MM-DD format
- * @returns {boolean} True if the date is in the past
- */
-function isDatePast(dateString) {
-    if (!dateString) return false;
-    
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
-    
-    // Parse date in local timezone to avoid UTC conversion issues
-    const [year, month, day] = dateString.split('-').map(Number);
-    const compareDate = new Date(year, month - 1, day);
-    compareDate.setHours(0, 0, 0, 0);
-    
-    const yesterday = new Date(today);
-    yesterday.setDate(yesterday.getDate() - 1);
-    return compareDate <= yesterday;
 }
 
 // ============================================================================
@@ -203,35 +82,40 @@ function getCategoryClass(category) {
  * @returns {string} Display name
  */
 function getCategoryName(category) {
-    const categoryNames = {
-        'service': 'Worship Service',
-        'study': 'Bible Study',
-        'fellowship': 'Fellowship',
-        'outreach': 'Outreach',
-        'youth': 'Youth',
-        'special': 'Special Event',
-        'meeting': 'Meeting'
-    };
     return categoryNames[category] || 'Event';
-}
-
-// ============================================================================
-// ARRAY UTILITIES
-// ============================================================================
-
-/**
- * Calculate total pages for pagination
- * @param {number} totalItems - Total number of items
- * @param {number} itemsPerPage - Number of items per page
- * @returns {number} Total number of pages
- */
-function calculateTotalPages(totalItems, itemsPerPage) {
-    return Math.ceil(totalItems / itemsPerPage);
 }
 
 // ============================================================================
 // DATE FORMATTING UTILITIES
 // ============================================================================
+
+/**
+ * Return date time components in desired format with timezone applied
+ * @param dateObj
+ * @param timeZone
+ * @returns {{date: string, time: string}}
+ */
+function formatDateTime(dateObj, timeZone = 'America/New_York') {
+    // Uses 'en-CA' locale because it natively outputs the YYYY-MM-DD format
+    const dateParts = new Intl.DateTimeFormat('en-CA', {
+        timeZone: timeZone,
+        year: 'numeric',
+        month: '2-digit',
+        day: '2-digit'
+    }).format(dateObj);
+
+    const timeParts = new Intl.DateTimeFormat('en-US', {
+        timeZone: timeZone,
+        hour: 'numeric',
+        minute: '2-digit',
+        hour12: true // Change to false if you prefer 24-hour time (18:00:00)
+    }).format(dateObj);
+
+    return {
+        date: dateParts,
+        time: timeParts
+    };
+}
 
 /**
  * Format a date string for display
@@ -438,4 +322,44 @@ async function renderFooter(siteInfoPath = 'data/site-info.json') {
     } catch (error) {
         console.error('Error rendering footer:', error);
     }
+}
+
+function parseFrontMatter(str) {
+    // Preserve HTML line breaks before stripping tags
+    str = str.replace(/<br\s*\/?>/gi, '\n');
+
+    // Strip remaining HTML tags
+    str = str.replace(/<[^>]*>/gm, '');
+
+    // Normalize whitespace and HTML entities
+    str = str
+        .replace(/&nbsp;/gi, ' ')
+        .replace(/\u00a0/g, ' ')
+        .replace(/\r\n/g, '\n');
+
+    // Match front matter, allowing inline or multiline delimiters
+    const match = str.match(/^\s*---\s*([\s\S]*?)\s*---/);
+
+    if (!match) return {};
+
+    const data = {};
+
+    // Parse each key/value pair
+    match[1].split('\n').forEach(line => {
+        const separator = line.indexOf(':');
+
+        if (separator === -1) return;
+
+        const key = line.substring(0, separator).trim().toLowerCase();
+        const value = line.substring(separator + 1).trim();
+
+        if (!key) return;
+
+        if (value === 'true') data[key] = true;
+        else if (value === 'false') data[key] = false;
+        else if (value !== '' && !isNaN(Number(value))) data[key] = Number(value);
+        else data[key] = value.replace(/^['"]|['"]$/g, '');
+    });
+
+    return data;
 }

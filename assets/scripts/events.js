@@ -14,19 +14,12 @@
  * @property {Array<string>} [photos] - Event photos (optional)
  */
 
-// Events Page Configuration
-const EVENTS_CONFIG = {
-    eventsPerPage: 5,
-    dataPath: 'data/events/',
-    manifestPath: 'data/events/manifest.json'
-};
-
 // State management
 /** @type {Array<Event>} */
 let currentPageEvents = [];
 let currentPage = 1;
-let totalFilteredFiles = 0;
 let showPastEvents = false;
+let nextPageToken = null;
 
 // Check if showing past events
 function initializeViewMode() {
@@ -56,58 +49,61 @@ function updatePageTitle() {
     }
 }
 
-// Extract date from event filename (format: event-YYYY-MM-DD-slug.json)
-function extractEventDate(filename) {
-    return extractDateFromFilename(filename, /event-(\d{4}-\d{2}-\d{2})/);
-}
+async function loadEventsFromGoogle() {
+    const { events, next } = await fetchEvents(showPastEvents, nextPageToken);
+    nextPageToken = next;
 
-// Check if event date has passed based on filename
-function isEventFilePast(filename) {
-    const dateStr = extractEventDate(filename);
-    if (!dateStr) {
-        console.warn(`Could not extract date from filename: ${filename}`);
-        return false;
-    }
-    return isDatePast(dateStr);
-}
+    return events.map((event) => {
+        const summarySplit = event.summary.split(':')?.map(e => e.trim());
+        const parsedCategory = summarySplit[0].toLowerCase();
+        const eventCategory = Object.hasOwn(categoryNames, parsedCategory) ? parsedCategory : 'unspecified';
+        const eventTitle = summarySplit[1] ?? event.summary;
+        const startDateTime = getDateAndTime(event.start);
+        const endDateTime = getDateAndTime(event.end);
+        const eventFrontMatter = parseFrontMatter(event.description);
 
-// Filter function for individual event file (used by libs.js)
-function filterEventFile(filename) {
-    const isPast = isEventFilePast(filename);
-    return showPastEvents ? isPast : !isPast;
-}
+        const cleanDescription = event.description
+            // Convert HTML line breaks to newlines
+            .replace(/<br\s*\/?>/gi, '\n')
+            // Remove remaining HTML tags
+            .replace(/<[^>]*>/g, '')
+            // Decode common HTML entities
+            .replace(/&nbsp;/gi, ' ')
+            .replace(/&amp;/gi, '&')
+            // Remove front matter
+            .replace(/^\s*---[\s\S]*?---\s*/, '')
+            // Clean up whitespace
+            .trim();
 
-// Sort function for event files (used by libs.js)
-function sortEventFiles(a, b) {
-    const dateA = new Date(extractEventDate(a));
-    const dateB = new Date(extractEventDate(b));
-    return showPastEvents ? dateB - dateA : dateA - dateB;
-}
+        const descriptionPreview = cleanDescription.length > 100
+            ? cleanDescription.substring(0, 100).replace(/\s+\S*$/, '').trim() + '...'
+            : cleanDescription;
 
-// Pagination now uses libs.js paginateArray
+        let timeString = null;
 
-/**
- * Load only the events for the current page
- * @returns {Promise<Array<Event>>} Array of event objects for the current page
- */
-async function loadPageEvents() {
-    // Use the generic loadPaginatedJsonData from libs.js
-    const result = await loadPaginatedJsonData({
-        manifestPath: EVENTS_CONFIG.manifestPath,
-        dataPath: EVENTS_CONFIG.dataPath,
-        manifestKey: 'events',
-        filterFn: filterEventFile,
-        sortFn: sortEventFiles,
-        page: currentPage,
-        itemsPerPage: EVENTS_CONFIG.eventsPerPage
+        if (startDateTime.time && endDateTime.time) {
+            timeString = `${startDateTime.time} - ${endDateTime.time}`;
+        } else {
+            if (startDateTime.time) {
+                timeString = startDateTime.time;
+            }
+        }
+
+        return {
+            id: event.id,
+            title: eventTitle,
+            description: descriptionPreview,
+            location: event.location,
+            category: eventCategory,
+            date: startDateTime.date,
+            ...(endDateTime.date !== startDateTime.date && {endDate: endDateTime.date}),
+            ...(timeString && {time: timeString}),
+            contactName: 'contact' in eventFrontMatter ? eventFrontMatter.contact : undefined,
+            contactEmail: 'email' in eventFrontMatter ? eventFrontMatter.email : undefined,
+            contactPhone: 'phone' in eventFrontMatter ? eventFrontMatter.phone : undefined,
+        };
     });
-    
-    // Store total count for pagination
-    totalFilteredFiles = result.total;
-    
-    return result.items;
 }
-
 
 /**
  * Create HTML for an event card
@@ -182,71 +178,33 @@ function createEventCard(event) {
     `;
 }
 
-// Calculate total pages (uses libs.js)
-function getTotalPages() {
-    return calculateTotalPages(totalFilteredFiles, EVENTS_CONFIG.eventsPerPage);
-}
-
-// Build URL with page parameter
-function buildPageUrl(page) {
-    const url = new URL(window.location);
-    if (page > 1) {
-        url.searchParams.set('page', page);
-    } else {
-        url.searchParams.delete('page');
-    }
-    if (showPastEvents) {
-        url.searchParams.set('view', 'past');
-    }
-    return url.toString();
-}
-
 // Render pagination controls
-function renderPagination(totalPages) {
+function renderPagination() {
     const paginationContainer = document.getElementById('pagination');
     
-    if (!paginationContainer || totalPages <= 1) {
+    if (!paginationContainer || !nextPageToken) {
         if (paginationContainer) paginationContainer.innerHTML = '';
         return;
     }
     
     let html = '<div class="pagination-controls">';
-    
-    // Previous button
-    if (currentPage > 1) {
-        html += `<a href="${buildPageUrl(currentPage - 1)}" class="pagination-btn">Previous</a>`;
-    }
-    
-    // Page numbers
-    html += '<div class="pagination-numbers">';
-    
-    for (let i = 1; i <= totalPages; i++) {
-        if (
-            i === 1 || 
-            i === totalPages || 
-            (i >= currentPage - 2 && i <= currentPage + 2)
-        ) {
-            const activeClass = i === currentPage ? 'active' : '';
-            if (i === currentPage) {
-                html += `<span class="pagination-number ${activeClass}">${i}</span>`;
-            } else {
-                html += `<a href="${buildPageUrl(i)}" class="pagination-number ${activeClass}">${i}</a>`;
-            }
-        } else if (i === currentPage - 3 || i === currentPage + 3) {
-            html += '<span class="pagination-ellipsis">...</span>';
-        }
-    }
-    
-    html += '</div>';
-    
-    // Next button
-    if (currentPage < totalPages) {
-        html += `<a href="${buildPageUrl(currentPage + 1)}" class="pagination-btn">Next</a>`;
-    }
-    
+    html += `<button class="pagination-btn" id="loadMoreBtn">Load More</button>`;
     html += '</div>';
     
     paginationContainer.innerHTML = html;
+    loadMoreBtnRegistration().then();
+}
+
+async function loadMoreBtnRegistration() {
+    const loadMoreBtn = document.getElementById('loadMoreBtn');
+    if (!loadMoreBtn) return false;
+
+    loadMoreBtn.onclick = async (event) => {
+        event.preventDefault();
+        const events = await loadEventsFromGoogle();
+        currentPageEvents = [...currentPageEvents, ...events];
+        renderEvents();
+    }
 }
 
 
@@ -267,35 +225,23 @@ function renderEvents() {
         viewToggle.innerHTML = `<a href="${linkUrl}" class="view-toggle-link">${linkText}</a>`;
     }
     
-    if (totalFilteredFiles === 0) {
+    if (currentPageEvents.length === 0) {
         grid.innerHTML = `
             <div class="no-events-container">
                 <p>No ${showPastEvents ? 'past' : 'upcoming'} events at this time.</p>
                 ${!showPastEvents ? '<p>Check back soon for new events!</p>' : ''}
             </div>
         `;
-        renderPagination(0);
+        renderPagination();
         return;
     }
     
-    const totalPages = getTotalPages();
-    
     grid.innerHTML = currentPageEvents.map(event => createEventCard(event)).join('');
-    renderPagination(totalPages);
+    renderPagination();
     
     // Attach calendar icon event listeners
     attachCalendarListeners();
-    
-    // Update results info
-    const resultsInfo = document.getElementById('resultsInfo');
-    if (resultsInfo) {
-        const startIndex = (currentPage - 1) * EVENTS_CONFIG.eventsPerPage + 1;
-        const endIndex = Math.min(currentPage * EVENTS_CONFIG.eventsPerPage, totalFilteredFiles);
-        resultsInfo.textContent = `Showing ${startIndex}-${endIndex} of ${totalFilteredFiles} events`;
-    }
 }
-
-// Note: showLoading and showError are now in libs.js as shared utilities
 
 // Initialize the events page
 async function initializeEventsPage() {
@@ -308,12 +254,11 @@ async function initializeEventsPage() {
     showLoading('eventsGrid', 'Loading events...');
     
     try {
-        // loadPageEvents only loads the events for the current page
-        currentPageEvents = await loadPageEvents();
+        currentPageEvents = await loadEventsFromGoogle();
         renderEvents();
     } catch (error) {
         console.error('Failed to initialize events page:', error);
-        showError('eventsGrid', 'An unexpected error occurred while loading events.');
+        showError('eventsGrid', 'Unable to load events.', "Please try again later.");
     }
 }
 

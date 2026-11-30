@@ -11,10 +11,7 @@ async function loadEventDetail() {
         return;
     }
 
-    const dataPath = 'data/events/';
-
-    // Load event data from JSON file
-    const response = await fetch(`${dataPath}${eventId}.json`);
+    const response = await fetchEventById(eventId);
 
     if (!response.ok) {
         showEventError();
@@ -23,8 +20,27 @@ async function loadEventDetail() {
 
     const event = await response.json();
 
+    const summarySplit = event.summary.split(':')?.map(e => e.trim());
+    const startDateTime = getDateAndTime(event.start);
+    const endDateTime = getDateAndTime(event.end);
+    const eventFrontMatter = parseFrontMatter(event.description);
+    const content = function() {
+        const splitArray = event.description.split('---');
+        const content = splitArray[splitArray.length - 1];
+        return content.replace(/<[^>]*>?/gm, '');
+    }();
+    const eventDetails = {
+        title: summarySplit[1],
+        category: summarySplit[0],
+        description: content,
+        location: event.location,
+        date: startDateTime,
+        endDate: endDateTime,
+        contactName: eventFrontMatter.contact,
+    }
+
     // Populate page with event data
-    populateEventDetails(event);
+    populateEventDetails(eventDetails);
 }
 
 function populateEventDetails(event) {
@@ -76,7 +92,7 @@ function populateEventDetails(event) {
     // Update event meta (date, time, location)
     const eventMeta = document.getElementById('event-meta');
     if (eventMeta) {
-        const formattedDate = event.endDate ? formatDateRange(event.date, event.endDate) : formatEventDate(event.date);
+        const formattedDate = event.endDate.date ? formatDateRange(event.date.date, event.endDate.date) : formatEventDate(event.date.date);
         
         eventMeta.innerHTML = `
             <span class="event-detail-date">
@@ -88,13 +104,13 @@ function populateEventDetails(event) {
                 </svg>
                 ${formattedDate}
             </span>
-            ${event.time ? `
+            ${event.date.time ? `
             <span class="event-detail-time">
                 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
                     <circle cx="12" cy="12" r="10"></circle>
                     <polyline points="12 6 12 12 16 14"></polyline>
                 </svg>
-                ${event.time}
+                ${event.date.time}
             </span>
             ` : ''}
             ${event.location ? `
@@ -117,8 +133,8 @@ function populateEventDetails(event) {
     // Update event info card
     const eventInfo = document.getElementById('event-info');
     if (eventInfo) {
-        const categoryClass = getCategoryClass(event.category);
-        const categoryName = getCategoryName(event.category);
+        const categoryClass = getCategoryClass(event.category.toLocaleLowerCase());
+        const categoryName = getCategoryName(event.category.toLocaleLowerCase());
         
         eventInfo.innerHTML = `
             <div class="info-item">
@@ -146,6 +162,11 @@ function populateEventDetails(event) {
     // Render calendar options
     renderCalendarOptions(event);
 }
+
+// ----------------------------------------------------------------------------
+// Photo section associated with an event. Not currently in use would require
+// changes post google calendar driven events.
+// ----------------------------------------------------------------------------
 
 // Photo pagination state
 let allPhotos = [];
