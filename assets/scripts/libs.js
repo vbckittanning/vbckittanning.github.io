@@ -32,19 +32,6 @@ function getQueryParam(param) {
 // ============================================================================
 
 /**
- * Load a manifest file that contains a list of JSON filenames
- * @param {string} manifestPath - Path to the manifest JSON file
- * @param {string} arrayKey - The key in the manifest that contains the array of filenames (default: 'files')
- * @returns {Promise<Array<string>>} Array of filenames from the manifest
- */
-async function loadManifest(manifestPath, arrayKey = 'files') {
-    const response = await fetch(manifestPath);
-    const manifest = await response.json();
-
-    return manifest[arrayKey];
-}
-
-/**
  * Load a single JSON file
  * @param {string} filePath - Path to the JSON file
  * @returns {Promise<Object|null>} The parsed JSON object or null on error
@@ -61,20 +48,6 @@ async function loadJsonFile(filePath) {
         console.error(`Error loading ${filePath}:`, error);
         return null;
     }
-}
-
-/**
- * Load multiple JSON files in parallel
- * @param {Array<string>} filenames - Array of filenames to load
- * @param {string} basePath - Base directory path for the files
- * @returns {Promise<Array<Object>>} Array of loaded JSON objects (nulls filtered out)
- */
-async function loadJsonFiles(filenames, basePath) {
-    const promises = filenames.map(filename => 
-        loadJsonFile(`${basePath}${filename}`)
-    );
-    const results = await Promise.all(promises);
-    return results.filter(item => item !== null);
 }
 
 // ============================================================================
@@ -110,20 +83,6 @@ function getCategoryClass(category) {
  */
 function getCategoryName(category) {
     return categoryNames[category] || 'Event';
-}
-
-// ============================================================================
-// ARRAY UTILITIES
-// ============================================================================
-
-/**
- * Calculate total pages for pagination
- * @param {number} totalItems - Total number of items
- * @param {number} itemsPerPage - Number of items per page
- * @returns {number} Total number of pages
- */
-function calculateTotalPages(totalItems, itemsPerPage) {
-    return Math.ceil(totalItems / itemsPerPage);
 }
 
 // ============================================================================
@@ -398,7 +357,7 @@ function parseFrontMatter(str) {
 
         if (value === 'true') data[key] = true;
         else if (value === 'false') data[key] = false;
-        else if (value !== '' && !isNaN(value)) data[key] = Number(value);
+        else if (value !== '' && !isNaN(Number(value))) data[key] = Number(value);
         else data[key] = value.replace(/^['"]|['"]$/g, '');
     });
 

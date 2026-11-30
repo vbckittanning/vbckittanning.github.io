@@ -14,17 +14,12 @@
  * @property {Array<string>} [photos] - Event photos (optional)
  */
 
-// Events Page Configuration
-const EVENTS_CONFIG = {
-    eventsPerPage: 5,
-};
-
 // State management
 /** @type {Array<Event>} */
 let currentPageEvents = [];
 let currentPage = 1;
-let totalFilteredFiles = 0;
 let showPastEvents = false;
+let nextPageToken = null;
 
 // Check if showing past events
 function initializeViewMode() {
@@ -55,7 +50,8 @@ function updatePageTitle() {
 }
 
 async function loadEventsFromGoogle() {
-    const events = await fetchEvents(showPastEvents);
+    const { events, next } = await fetchEvents(showPastEvents, nextPageToken);
+    nextPageToken = next;
 
     return events.map((event) => {
         const summarySplit = event.summary.split(':')?.map(e => e.trim());
@@ -85,10 +81,9 @@ async function loadEventsFromGoogle() {
 
         let timeString = null;
 
-        if(startDateTime.time && endDateTime.time) {
+        if (startDateTime.time && endDateTime.time) {
             timeString = `${startDateTime.time} - ${endDateTime.time}`;
-        }
-        else {
+        } else {
             if (startDateTime.time) {
                 timeString = startDateTime.time;
             }
@@ -101,13 +96,13 @@ async function loadEventsFromGoogle() {
             location: event.location,
             category: eventCategory,
             date: startDateTime.date,
-            ...(endDateTime.date !== startDateTime.date && { endDate: endDateTime.date }),
-            ...(timeString && { time: timeString }),
+            ...(endDateTime.date !== startDateTime.date && {endDate: endDateTime.date}),
+            ...(timeString && {time: timeString}),
             contactName: 'contact' in eventFrontMatter ? eventFrontMatter.contact : undefined,
             contactEmail: 'email' in eventFrontMatter ? eventFrontMatter.email : undefined,
             contactPhone: 'phone' in eventFrontMatter ? eventFrontMatter.phone : undefined,
-        }
-    })
+        };
+    });
 }
 
 /**
@@ -183,71 +178,33 @@ function createEventCard(event) {
     `;
 }
 
-// Calculate total pages (uses libs.js)
-function getTotalPages() {
-    return calculateTotalPages(totalFilteredFiles, EVENTS_CONFIG.eventsPerPage);
-}
-
-// Build URL with page parameter
-function buildPageUrl(page) {
-    const url = new URL(window.location);
-    if (page > 1) {
-        url.searchParams.set('page', page);
-    } else {
-        url.searchParams.delete('page');
-    }
-    if (showPastEvents) {
-        url.searchParams.set('view', 'past');
-    }
-    return url.toString();
-}
-
 // Render pagination controls
-function renderPagination(totalPages) {
+function renderPagination() {
     const paginationContainer = document.getElementById('pagination');
     
-    if (!paginationContainer || totalPages <= 1) {
+    if (!paginationContainer || !nextPageToken) {
         if (paginationContainer) paginationContainer.innerHTML = '';
         return;
     }
     
     let html = '<div class="pagination-controls">';
-    
-    // Previous button
-    if (currentPage > 1) {
-        html += `<a href="${buildPageUrl(currentPage - 1)}" class="pagination-btn">Previous</a>`;
-    }
-    
-    // Page numbers
-    html += '<div class="pagination-numbers">';
-    
-    for (let i = 1; i <= totalPages; i++) {
-        if (
-            i === 1 || 
-            i === totalPages || 
-            (i >= currentPage - 2 && i <= currentPage + 2)
-        ) {
-            const activeClass = i === currentPage ? 'active' : '';
-            if (i === currentPage) {
-                html += `<span class="pagination-number ${activeClass}">${i}</span>`;
-            } else {
-                html += `<a href="${buildPageUrl(i)}" class="pagination-number ${activeClass}">${i}</a>`;
-            }
-        } else if (i === currentPage - 3 || i === currentPage + 3) {
-            html += '<span class="pagination-ellipsis">...</span>';
-        }
-    }
-    
-    html += '</div>';
-    
-    // Next button
-    if (currentPage < totalPages) {
-        html += `<a href="${buildPageUrl(currentPage + 1)}" class="pagination-btn">Next</a>`;
-    }
-    
+    html += `<button class="pagination-btn" id="loadMoreBtn">Load More</button>`;
     html += '</div>';
     
     paginationContainer.innerHTML = html;
+    loadMoreBtnRegistration().then();
+}
+
+async function loadMoreBtnRegistration() {
+    const loadMoreBtn = document.getElementById('loadMoreBtn');
+    if (!loadMoreBtn) return false;
+
+    loadMoreBtn.onclick = async (event) => {
+        event.preventDefault();
+        const events = await loadEventsFromGoogle();
+        currentPageEvents = [...currentPageEvents, ...events];
+        renderEvents();
+    }
 }
 
 
@@ -275,14 +232,12 @@ function renderEvents() {
                 ${!showPastEvents ? '<p>Check back soon for new events!</p>' : ''}
             </div>
         `;
-        renderPagination(0);
+        renderPagination();
         return;
     }
     
-    const totalPages = getTotalPages();
-    
     grid.innerHTML = currentPageEvents.map(event => createEventCard(event)).join('');
-    renderPagination(totalPages);
+    renderPagination();
     
     // Attach calendar icon event listeners
     attachCalendarListeners();

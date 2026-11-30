@@ -228,10 +228,10 @@ async function initializeLiveBanner() {
 // Run when DOM is loaded
 if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', () => {
-        initializeSermonsPage();
-        initializeLiveBanner();
+        initializeSermonsPage().then();
+        initializeLiveBanner().then();
     });
 } else {
-    initializeSermonsPage();
-    initializeLiveBanner();
+    initializeSermonsPage().then();
+    initializeLiveBanner().then();
 }
