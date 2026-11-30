@@ -92,11 +92,12 @@ async function loadEventsFromGoogle() {
         return {
             id: event.id,
             title: eventTitle,
-            description: descriptionPreview,
+            description: cleanDescription,
+            descriptionPreview,
             location: event.location,
             category: eventCategory,
-            date: startDateTime.date,
-            ...(endDateTime.date !== startDateTime.date && {endDate: endDateTime.date}),
+            date: startDateTime,
+            endDate: endDateTime,
             ...(timeString && {time: timeString}),
             contactName: 'contact' in eventFrontMatter ? eventFrontMatter.contact : undefined,
             contactEmail: 'email' in eventFrontMatter ? eventFrontMatter.email : undefined,
@@ -121,8 +122,8 @@ function createEventCard(event) {
     return `
         <div class="event-card">
             <div class="event-date-badge">
-                <div class="event-month">${getMonthAbbreviation(event.date)}</div>
-                <div class="event-day">${getDayOfMonth(event.date)}</div>
+                <div class="event-month">${getMonthAbbreviation(event.date.date)}</div>
+                <div class="event-day">${getDayOfMonth(event.date.date)}</div>
             </div>
             <div class="event-content">
                 <div class="event-header">
@@ -137,7 +138,7 @@ function createEventCard(event) {
                             <line x1="8" y1="2" x2="8" y2="6"></line>
                             <line x1="3" y1="10" x2="21" y2="10"></line>
                         </svg>
-                        <span>${event.endDate ? formatDateRange(event.date, event.endDate) : formatDate(event.date)}</span>
+                        <span>${event.endDate ? formatDateRange(event.date.date, event.endDate.date) : formatDate(event.date.date)}</span>
                     </div>
                     ${event.time ? `
                     <div class="event-meta-item">
@@ -158,7 +159,7 @@ function createEventCard(event) {
                     </div>
                     ` : ''}
                 </div>
-                <p class="event-description">${event.description}</p>
+                <p class="event-description">${event.descriptionPreview}</p>
                 ${event.contactName || event.contactEmail || event.contactPhone ? `
                 <div class="event-contact">
                     <strong>Contact:</strong> 
@@ -167,13 +168,12 @@ function createEventCard(event) {
                     ${event.contactPhone ? `<a href="tel:${event.contactPhone.replace(/\D/g, '')}">${event.contactPhone}</a>` : ''}
                 </div>
                 ` : ''}
-                <!-- TODO: Re-enable once fixed. -->
-                <!--<div class="event-calendar-section">
+                <div class="event-calendar-section">
                     <span class="calendar-label">Add to Calendar:</span>
                     <div class="calendar-icons">
                         ${generateCalendarIconsHtml(event)}
                     </div>
-                </div>-->
+                </div>
             </div>
         </div>
     `;
@@ -241,8 +241,7 @@ function renderEvents() {
     renderPagination();
     
     // Attach calendar icon event listeners
-    // TODO: Fix/Re-enable
-    // attachCalendarListeners();
+    attachCalendarListeners();
 }
 
 // Initialize the events page
