@@ -2,7 +2,7 @@
 async function fetchEvents(showPastEvents = false, pageToken = null) {
     const now = new Date();
 
-    // Start of today (local time)
+    // Midnight at the beginning of today (local time)
     const today = new Date(now);
     today.setHours(0, 0, 0, 0);
 
@@ -12,10 +12,10 @@ async function fetchEvents(showPastEvents = false, pageToken = null) {
     if (showPastEvents) {
         minDate.setMonth(minDate.getMonth() - 2);
 
-        // Include all of today (timeMax is exclusive)
-        maxDate.setDate(maxDate.getDate() + 1);
+        // Exclusive upper boundary: midnight today
+        // This excludes all events occurring today
     } else {
-        // Include events that started earlier today
+        // Include all events today, regardless of start time
         maxDate.setMonth(maxDate.getMonth() + 2);
     }
 
