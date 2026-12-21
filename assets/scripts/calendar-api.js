@@ -1,12 +1,21 @@
+
 async function fetchEvents(showPastEvents = false, pageToken = null) {
     const now = new Date();
-    const minDate = new Date(now);
-    const maxDate = new Date(now);
+
+    // Start of today (local time)
+    const today = new Date(now);
+    today.setHours(0, 0, 0, 0);
+
+    const minDate = new Date(today);
+    const maxDate = new Date(today);
 
     if (showPastEvents) {
         minDate.setMonth(minDate.getMonth() - 2);
-        maxDate.setHours(0, 0, 0, 0);
+
+        // Include all of today (timeMax is exclusive)
+        maxDate.setDate(maxDate.getDate() + 1);
     } else {
+        // Include events that started earlier today
         maxDate.setMonth(maxDate.getMonth() + 2);
     }
 
@@ -37,13 +46,4 @@ async function fetchEvents(showPastEvents = false, pageToken = null) {
         events: data.items ?? [],
         next: data.nextPageToken ?? null
     };
-}
-
-async function fetchEventById(eventId) {
-    const url =
-        `https://www.googleapis.com/calendar/v3/calendars/${encodeURIComponent(SITE_CONFIG.CalendarId)}/events/` +
-        `${encodeURIComponent(eventId)}` +
-        `?key=${encodeURIComponent(SITE_CONFIG.GCloudApiKey)}`;
-
-    return await fetch(url);
 }
