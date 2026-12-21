@@ -47,3 +47,12 @@ async function fetchEvents(showPastEvents = false, pageToken = null) {
         next: data.nextPageToken ?? null
     };
 }
+
+async function fetchEventById(eventId) {
+    const url =
+        `https://www.googleapis.com/calendar/v3/calendars/${encodeURIComponent(SITE_CONFIG.CalendarId)}/events/` +
+        `${encodeURIComponent(eventId)}` +
+        `?key=${encodeURIComponent(SITE_CONFIG.GCloudApiKey)}`;
+
+    return await fetch(url);
+}
