@@ -1,0 +1,89 @@
+const pad=t=>String(t).padStart(2,"0");function parseEventDateTime(t,e,n,a){const[i,o,c]=t.split("-").map(Number),r=`${i}-${pad(o)}-${pad(c)}`,s=n||t,[d,g,f]=s.split("-").map(Number),v=`${d}-${pad(g)}-${pad(f)}`;if(!e){const D=new Date(`${r}T00:00:00`),m=new Date(`${v}T00:00:00`);return m.setDate(m.getDate()+1),{start:D,end:m,allDay:!0}}const h=D=>{const m=D.match(/(\d{1,2}):(\d{2})\s*(AM|PM)/i);if(!m)return null;let p=parseInt(m[1]);const y=parseInt(m[2]),$=m[3].toUpperCase();return $==="PM"&&p!==12&&(p+=12),$==="AM"&&p===12&&(p=0),{hours:p,minutes:y}};let l,u;a?(l=h(e),u=h(a)):(l=h(e),l&&(u={hours:l.hours+1,minutes:l.minutes})),l||(l={hours:12,minutes:0},u={hours:13,minutes:0}),u||(u={hours:l.hours+1,minutes:l.minutes});const E=`${pad(l.hours)}:${pad(l.minutes)}:00`,T=`${pad(u.hours)}:${pad(u.minutes)}:00`,w=new Date(`${r}T${E}`),S=new Date(`${v}T${T}`);return{start:w,end:S,allDay:!1}}function formatICSDate(t){return`${t.getFullYear()}${pad(t.getMonth()+1)}${pad(t.getDate())}T${pad(t.getHours())}${pad(t.getMinutes())}${pad(t.getSeconds())}`}function formatICSDateOnly(t){return`${t.getFullYear()}${pad(t.getMonth()+1)}${pad(t.getDate())}`}function generateGoogleCalendarUrl(t){const{start:e,end:n,allDay:a}=parseEventDateTime(t.date.date,t.date.time,t.endDate.date,t.endDate.time),i=new URLSearchParams({action:"TEMPLATE",text:t.title,dates:a?`${formatICSDateOnly(e)}/${formatICSDateOnly(n)}`:`${formatICSDate(e)}/${formatICSDate(n)}`,details:t.description||"",location:t.location||""});return a||i.set("ctz","America/New_York"),`https://calendar.google.com/calendar/render?${i.toString()}`}function generateOutlookCalendarUrl(t){const{start:e,end:n,allDay:a}=parseEventDateTime(t.date.date,t.date.time,t.endDate.date,t.endDate.time),i=r=>{const s=r.getFullYear(),d=String(r.getMonth()+1).padStart(2,"0"),g=String(r.getDate()).padStart(2,"0"),f=String(r.getHours()).padStart(2,"0"),v=String(r.getMinutes()).padStart(2,"0"),h=String(r.getSeconds()).padStart(2,"0");return`${s}-${d}-${g}T${f}:${v}:${h}`},o=r=>{const s=r.getFullYear(),d=String(r.getMonth()+1).padStart(2,"0"),g=String(r.getDate()).padStart(2,"0");return`${s}-${d}-${g}`};return`https://outlook.live.com/calendar/0/deeplink/compose?${new URLSearchParams({path:"/calendar/action/compose",rru:"addevent",subject:t.title,startdt:a?o(e):i(e),enddt:a?o(n):i(n),body:t.description||"",location:t.location||"",allday:a?"true":"false"}).toString()}`}function generateICSFile(t){const{start:e,end:n,allDay:a}=parseEventDateTime(t.date.date,t.date.time,t.endDate.date,t.endDate.time),i=c=>c?c.replace(/\\/g,"\\\\").replace(/;/g,"\\;").replace(/,/g,"\\,").replace(/\n/g,"\\n"):"",o=["BEGIN:VCALENDAR","VERSION:2.0","PRODID:-//Victory Baptist Church//Events//EN"];return a||o.push("BEGIN:VTIMEZONE","TZID:America/New_York","BEGIN:DAYLIGHT","TZOFFSETFROM:-0500","TZOFFSETTO:-0400","TZNAME:EDT","DTSTART:19700308T020000","RRULE:FREQ=YEARLY;BYMONTH=3;BYDAY=2SU","END:DAYLIGHT","BEGIN:STANDARD","TZOFFSETFROM:-0400","TZOFFSETTO:-0500","TZNAME:EST","DTSTART:19701101T020000","RRULE:FREQ=YEARLY;BYMONTH=11;BYDAY=1SU","END:STANDARD","END:VTIMEZONE"),o.push("BEGIN:VEVENT",`UID:${t.id||Date.now()}@victorybaptistchurch.com`,`DTSTAMP:${formatICSDate(new Date)}`),a?o.push(`DTSTART;VALUE=DATE:${formatICSDateOnly(e)}`,`DTEND;VALUE=DATE:${formatICSDateOnly(n)}`):o.push(`DTSTART;TZID=America/New_York:${formatICSDate(e)}`,`DTEND;TZID=America/New_York:${formatICSDate(n)}`),o.push(`SUMMARY:${i(t.title)}`,`DESCRIPTION:${i(t.description||"")}`),t.location&&o.push(`LOCATION:${i(t.location)}`),o.push("STATUS:CONFIRMED","END:VEVENT","END:VCALENDAR"),o.join(`\r
+`)}function downloadICSFile(t){const e=generateICSFile(t),n=new Blob([e],{type:"text/calendar;charset=utf-8"}),a=URL.createObjectURL(n),i=document.createElement("a");i.href=a,i.download=`${t.title.replace(/[^a-z0-9]/gi,"_")}.ics`,document.body.appendChild(i),i.click(),document.body.removeChild(i),URL.revokeObjectURL(a)}function generateCalendarIconsHtml(t){const e=JSON.stringify(t).replace(/'/g,"&#39;");return`
+        <a href="#" data-event='${e}' class="calendar-icon google-calendar" title="Add to Google Calendar">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
+                <path d="M19 4h-1V2h-2v2H8V2H6v2H5C3.89 4 3.01 4.9 3.01 6L3 20c0 1.1.89 2 2 2h14c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm0 16H5V10h14v10zM5 8V6h14v2H5zm7 6H7v-2h5v2zm4 0h-2v-2h2v2zm0 4h-2v-2h2v2zm-4 0H7v-2h5v2z" fill="#4285F4"/>
+                <path d="M12 14H7v-2h5v2z" fill="#EA4335"/>
+                <path d="M16 14h-2v-2h2v2z" fill="#FBBC04"/>
+                <path d="M16 18h-2v-2h2v2z" fill="#34A853"/>
+                <path d="M12 18H7v-2h5v2z" fill="#4285F4"/>
+            </svg>
+        </a>
+        <a href="#" data-event='${e}' class="calendar-icon outlook-calendar" title="Add to Outlook">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
+                <path d="M24 12.5v7.1c0 .8-.7 1.4-1.5 1.4H13v-9h11v.5z" fill="#0078D4"/>
+                <path d="M13 3v9H2V4.5C2 3.7 2.7 3 3.5 3H13z" fill="#0078D4"/>
+                <path d="M13 12H2v7.5c0 .8.7 1.5 1.5 1.5H13v-9z" fill="#0364B8"/>
+                <path d="M24 4.5V12H13V3h9.5c.8 0 1.5.7 1.5 1.5z" fill="#28A8EA"/>
+                <path d="M9.5 7C7.6 7 6 8.6 6 10.5S7.6 14 9.5 14s3.5-1.6 3.5-3.5S11.4 7 9.5 7zm0 5.5c-1.1 0-2-.9-2-2s.9-2 2-2 2 .9 2 2-.9 2-2 2z" fill="white"/>
+            </svg>
+        </a>
+        <a href="#" data-event='${e}' class="calendar-icon apple-calendar" title="Add to Apple Calendar">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
+                <path d="M17.05 20.28c-.98.95-2.05.8-3.08.35-1.09-.46-2.09-.48-3.24 0-1.44.62-2.2.44-3.06-.35C2.79 15.25 3.51 7.59 9.05 7.31c1.35.07 2.29.74 3.08.8 1.18-.24 2.31-.93 3.57-.84 1.51.12 2.65.72 3.4 1.8-3.12 1.87-2.38 5.98.48 7.13-.57 1.5-1.31 2.99-2.54 4.09l.01-.01zM12.03 7.25c-.15-2.23 1.66-4.07 3.74-4.25.29 2.58-2.34 4.5-3.74 4.25z"/>
+            </svg>
+        </a>
+    `}function attachCalendarListeners(){document.querySelectorAll(".google-calendar").forEach(t=>{t.addEventListener("click",e=>{e.preventDefault();const n=JSON.parse(t.getAttribute("data-event")),a=generateGoogleCalendarUrl(n);window.open(a,"_blank")})}),document.querySelectorAll(".outlook-calendar").forEach(t=>{t.addEventListener("click",e=>{e.preventDefault();const n=JSON.parse(t.getAttribute("data-event")),a=generateOutlookCalendarUrl(n);window.open(a,"_blank")})}),document.querySelectorAll(".apple-calendar").forEach(t=>{t.addEventListener("click",e=>{e.preventDefault();const n=JSON.parse(t.getAttribute("data-event"));downloadICSFile(n)})})}function getDateAndTime(t){let e,n,a;return"dateTime"in t?(e=new Date(t.dateTime),a=formatDateTime(e,t.timeZone)):(e=new Date(t.date),n=e.toISOString().split("T")[0]),{date:a?a.date:n,time:a?a.time:null}}let currentPageEvents=[],currentPage=1,showPastEvents=!1,nextPageToken=null;function initializeViewMode(){showPastEvents=getQueryParam("view")==="past";const e=getQueryParam("page");currentPage=e?parseInt(e,10):1,currentPage<1&&(currentPage=1),updatePageTitle()}function updatePageTitle(){const t=document.querySelector(".events-hero .hero-title"),e=document.querySelector(".events-hero .hero-subtitle");t&&(t.textContent=showPastEvents?"Past Events":"Upcoming Events"),e&&(e.textContent=showPastEvents?"Look back at our previous events and activities":"Join us for upcoming services, studies, and fellowship")}async function loadEventsFromGoogle(){const{events:t,next:e}=await fetchEvents(showPastEvents,nextPageToken);return nextPageToken=e,t.map(n=>{const a=getDateAndTime(n.start),i=getDateAndTime(n.end),o=parseFrontMatter(n.description),c=n.description.replace(/<br\s*\/?>/gi,`
+`).replace(/<[^>]*>/g,"").replace(/&nbsp;/gi," ").replace(/&amp;/gi,"&").replace(/^\s*---[\s\S]*?---\s*/,"").trim(),r=c.length>100?c.substring(0,100).replace(/\s+\S*$/,"").trim()+"...":c;let s=null;return a.time&&i.time?s=`${a.time} - ${i.time}`:a.time&&(s=a.time),{id:n.id,title:n.summary,description:c,descriptionPreview:r,location:n.location,category:"category"in o?o.category:"unspecified",date:a,endDate:i,...s&&{time:s},contactName:"contact"in o?o.contact:void 0,contactEmail:"email"in o?o.email:void 0,contactPhone:"phone"in o?o.phone:void 0}})}function createEventCard(t){const e=getCategoryClass(t.category),n=getCategoryName(t.category),i=`<a href="${`event-details.html?id=${encodeURIComponent(t.id)}`}" class="event-title-link"><h3 class="event-title">${t.title}</h3></a>`;return`
+        <div class="event-card">
+            <div class="event-date-badge">
+                <div class="event-month">${getMonthAbbreviation(t.date.date)}</div>
+                <div class="event-day">${getDayOfMonth(t.date.date)}</div>
+            </div>
+            <div class="event-content">
+                <div class="event-header">
+                    ${i}
+                    ${t.category?`<span class="event-category ${e}">${n}</span>`:""}
+                </div>
+                <div class="event-meta">
+                    <div class="event-meta-item">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect>
+                            <line x1="16" y1="2" x2="16" y2="6"></line>
+                            <line x1="8" y1="2" x2="8" y2="6"></line>
+                            <line x1="3" y1="10" x2="21" y2="10"></line>
+                        </svg>
+                        <span>${t.endDate?formatDateRange(t.date.date,t.endDate.date):formatDate(t.date.date)}</span>
+                    </div>
+                    ${t.time?`
+                    <div class="event-meta-item">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <circle cx="12" cy="12" r="10"></circle>
+                            <polyline points="12 6 12 12 16 14"></polyline>
+                        </svg>
+                        <span>${t.time}</span>
+                    </div>
+                    `:""}
+                    ${t.location?`
+                    <div class="event-meta-item">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"></path>
+                            <circle cx="12" cy="10" r="3"></circle>
+                        </svg>
+                        <a href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(t.location)}" target="_blank" class="event-location-link">${t.location}</a>
+                    </div>
+                    `:""}
+                </div>
+                <p class="event-description">${t.descriptionPreview}</p>
+                ${t.contactName||t.contactEmail||t.contactPhone?`
+                <div class="event-contact">
+                    <strong>Contact:</strong> 
+                    ${t.contactName?t.contactName:""}
+                    ${t.contactEmail?`<a href="mailto:${t.contactEmail}">${t.contactEmail}</a>`:""}
+                    ${t.contactPhone?`<a href="tel:${t.contactPhone.replace(/\D/g,"")}">${t.contactPhone}</a>`:""}
+                </div>
+                `:""}
+                <div class="event-calendar-section">
+                    <span class="calendar-label">Add to Calendar:</span>
+                    <div class="calendar-icons">
+                        ${generateCalendarIconsHtml(t)}
+                    </div>
+                </div>
+            </div>
+        </div>
+    `}function renderPagination(){const t=document.getElementById("pagination");if(!t||!nextPageToken){t&&(t.innerHTML="");return}let e='<div class="pagination-controls">';e+='<button class="pagination-btn" id="loadMoreBtn">Load More</button>',e+="</div>",t.innerHTML=e,loadMoreBtnRegistration().then()}async function loadMoreBtnRegistration(){const t=document.getElementById("loadMoreBtn");if(!t)return!1;t.onclick=async e=>{e.preventDefault();const n=await loadEventsFromGoogle();currentPageEvents=[...currentPageEvents,...n],renderEvents()}}function renderEvents(){const t=document.getElementById("eventsGrid"),e=document.getElementById("viewToggle");if(!t){console.error("Events grid element not found");return}if(e){const n=showPastEvents?"View Upcoming Events":"View Past Events",a=showPastEvents?"events.html":"events.html?view=past";e.innerHTML=`<a href="${a}" class="view-toggle-link">${n}</a>`}if(currentPageEvents.length===0){t.innerHTML=`
+            <div class="no-events-container">
+                <p>No ${showPastEvents?"past":"upcoming"} events at this time.</p>
+                ${showPastEvents?"":"<p>Check back soon for new events!</p>"}
+            </div>
+        `,renderPagination();return}t.innerHTML=currentPageEvents.map(n=>createEventCard(n)).join(""),renderPagination(),attachCalendarListeners()}async function initializeEventsPage(){if(document.getElementById("eventsGrid")){initializeViewMode(),showLoading("eventsGrid","Loading events...");try{currentPageEvents=await loadEventsFromGoogle(),renderEvents()}catch(e){console.error("Failed to initialize events page:",e),showError("eventsGrid","Unable to load events.","Please try again later.")}}}document.readyState==="loading"?document.addEventListener("DOMContentLoaded",initializeEventsPage):initializeEventsPage().then(()=>console.log("Event loading complete"));async function fetchEvents(t=!1,e=null){const n=new Date,a=new Date(n);a.setHours(0,0,0,0);const i=new Date(a),o=new Date(a);t?(i.setMonth(i.getMonth()-2),o.setDate(o.getDate()+1)):o.setMonth(o.getMonth()+2);const c=new URLSearchParams({key:SITE_CONFIG.GCloudApiKey,timeMin:i.toISOString(),timeMax:o.toISOString(),singleEvents:"true",orderBy:"startTime",maxResults:"5"});e&&c.set("pageToken",e);const r=`https://www.googleapis.com/calendar/v3/calendars/${encodeURIComponent(SITE_CONFIG.CalendarId)}/events?${c}`,s=await fetch(r);if(!s.ok)throw new Error(`Google Calendar API error: ${s.status}`);const d=await s.json();return{events:d.items??[],next:d.nextPageToken??null}}
