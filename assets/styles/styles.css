@@ -229,6 +229,7 @@ select:focus {
     background-size: cover;
     background-position: center center;
     position: relative;
+    overflow: hidden;
     display: flex;
     align-items: center;
     justify-content: center;

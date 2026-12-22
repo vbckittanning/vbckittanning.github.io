@@ -208,9 +208,125 @@
 <script src="assets/scripts/script.js"></script>
 <script src="assets/scripts/youtube-api.js"></script>
 <script>
+    function createSnowfall(hero, options = {}) {
+    const config = {
+        snowflakeCount: options.snowflakeCount ?? 120,
+        minSize: options.minSize ?? 1,
+        maxSize: options.maxSize ?? 4,
+        minSpeed: options.minSpeed ?? 0.5,
+        maxSpeed: options.maxSpeed ?? 2,
+        wind: options.wind ?? 0.3,
+        opacity: options.opacity ?? 0.8
+    };
+
+    const canvas = document.createElement("canvas");
+    canvas.setAttribute("aria-hidden", "true");
+
+    Object.assign(canvas.style, {
+        position: "absolute",
+        inset: "0",
+        width: "100%",
+        height: "100%",
+        pointerEvents: "none",
+        zIndex: "1"
+    });
+
+    hero.appendChild(canvas);
+
+    const ctx = canvas.getContext("2d");
+    let width, height;
+    let flakes = [];
+    let animationFrame;
+    let running = true;
+
+    const random = (min, max) =>
+        Math.random() * (max - min) + min;
+
+    function resize() {
+        const rect = hero.getBoundingClientRect();
+        const dpr = window.devicePixelRatio || 1;
+
+        width = rect.width;
+        height = rect.height;
+
+        canvas.width = width * dpr;
+        canvas.height = height * dpr;
+
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+        if (flakes.length === 0) {
+            flakes = Array.from(
+                { length: config.snowflakeCount },
+                () => ({
+                    x: random(0, width),
+                    y: random(0, height),
+                    radius: random(config.minSize, config.maxSize),
+                    speed: random(config.minSpeed, config.maxSpeed),
+                    drift: random(-0.5, 0.5),
+                    opacity: random(0.3, 1)
+                })
+            );
+        }
+    }
+
+    function draw() {
+        if (!running) return;
+
+        ctx.clearRect(0, 0, width, height);
+
+        flakes.forEach(flake => {
+            ctx.beginPath();
+            ctx.arc(flake.x, flake.y, flake.radius, 0, Math.PI * 2);
+
+            ctx.fillStyle = `rgba(255,255,255,${flake.opacity * config.opacity})`;
+            ctx.fill();
+
+            flake.y += flake.speed;
+            flake.x += flake.drift + config.wind;
+
+            if (flake.y > height) {
+                flake.y = -flake.radius;
+                flake.x = random(0, width);
+            }
+
+            if (flake.x > width) flake.x = 0;
+            if (flake.x < 0) flake.x = width;
+        });
+
+        animationFrame = requestAnimationFrame(draw);
+    }
+
+    const resizeObserver = new ResizeObserver(resize);
+    resizeObserver.observe(hero);
+
+    resize();
+
+    if (width > 0 && height > 0) {
+        draw();
+    }
+
+    return function stopSnowfall() {
+        running = false;
+        cancelAnimationFrame(animationFrame);
+        resizeObserver.disconnect();
+        canvas.remove();
+    };
+}
+
     // Load footer content on page load
     if (document.readyState === 'loading') {
-        document.addEventListener('DOMContentLoaded', () => renderFooter());
+        document.addEventListener('DOMContentLoaded', () => {
+            const hero = document.querySelector(".hero");
+
+            const stopSnow = createSnowfall(hero, {
+                snowflakeCount: 120,
+                maxSize: 4,
+                maxSpeed: 2,
+                opacity: 0.8
+            });
+
+            renderFooter();
+        });
     } else {
         renderFooter();
     }
