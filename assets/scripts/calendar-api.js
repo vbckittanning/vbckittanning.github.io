@@ -41,6 +41,10 @@ async function fetchEvents(showPastEvents = false, pageToken = null) {
     }
 
     const data = await response.json();
+    
+    if (showPastEvents) {
+        data.items = data.items.reverse();
+    }
 
     return {
         events: data.items ?? [],
